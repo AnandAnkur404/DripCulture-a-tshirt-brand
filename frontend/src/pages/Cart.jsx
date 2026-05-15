@@ -2,112 +2,170 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import axios from "axios";
-import { Minus, Plus, X, ShoppingBag } from "lucide-react";
-import { removeFromCart, updateQuantity } from "../store/slices/cartSlice";
+import { Minus, Plus, X, ShoppingBag, Tag } from "lucide-react";
+import { removeFromCart, updateQuantity, cartItemKey } from "../store/slices/cartSlice";
 import { toast } from "sonner";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 export default function Cart() {
   const items = useSelector((s) => s.cart.items);
-  const token = useSelector((s) => s.auth.token);
+  const user = useSelector((s) => s.auth.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
+
+  const [coupon, setCoupon] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
-  const shipping = subtotal > 60 || subtotal === 0 ? 0 : 8;
-  const total = subtotal + shipping;
+  const discount = appliedCoupon ? subtotal * (appliedCoupon.discount_percent / 100) : 0;
+  const afterDiscount = subtotal - discount;
+  const shipping = afterDiscount === 0 || afterDiscount > 100 ? 0 : 12;
+  const total = afterDiscount + shipping;
+
+  const applyCoupon = async () => {
+    if (!coupon.trim()) return;
+    setApplyingCoupon(true);
+    try {
+      const { data } = await axios.post(`${API}/coupons/validate`, { code: coupon.trim() });
+      setAppliedCoupon(data);
+      toast.success(`${data.code} applied · ${data.discount_percent}% off`);
+    } catch {
+      toast.error("Invalid coupon");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
 
   const handleCheckout = async () => {
-    if (!token) {
-      toast.info("Please sign in to checkout");
+    if (!user) {
+      toast.info("Sign in to checkout");
       navigate("/login");
       return;
     }
     if (items.length === 0) return;
-    setLoading(true);
+    setCheckingOut(true);
     try {
       const { data } = await axios.post(
         `${API}/checkout/session`,
-        { items, origin_url: window.location.origin },
-        { headers: { Authorization: `Bearer ${token}` } }
+        {
+          items,
+          origin_url: window.location.origin,
+          coupon: appliedCoupon?.code,
+        },
+        { withCredentials: true }
       );
       window.location.href = data.url;
-    } catch (e) {
+    } catch {
       toast.error("Could not start checkout");
-      setLoading(false);
+      setCheckingOut(false);
     }
   };
 
   if (items.length === 0) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-32 text-center" data-testid="empty-cart">
-        <ShoppingBag className="w-12 h-12 mx-auto text-[#849C8D] mb-6" strokeWidth={1.5} />
-        <h1 className="font-display text-4xl text-[#1A4331] tracking-tight">Your cart is empty</h1>
-        <p className="text-[#4B5563] mt-3">Time to find your next leafy companion.</p>
-        <Link to="/shop" className="mt-8 inline-block px-8 py-4 rounded-full bg-[#1A4331] text-white font-medium hover:bg-[#133224] transition-all" data-testid="cart-shop-link">
-          Start shopping
+        <ShoppingBag className="w-12 h-12 mx-auto text-white/30 mb-6" strokeWidth={1.5} />
+        <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#FF2A00] mb-3">EMPTY BAG</p>
+        <h1 className="font-display text-6xl leading-[0.9]">NOTHING IN THE BAG.</h1>
+        <p className="text-white/60 mt-4">Time to find your next favourite fit.</p>
+        <Link to="/shop" className="mt-10 inline-block px-8 py-4 btn-primary font-mono text-xs uppercase tracking-widest" data-testid="cart-shop-link">
+          Shop the drop
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen" data-testid="cart-page">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
-        <p className="text-xs uppercase tracking-[0.25em] text-[#C25934] font-bold mb-3">Cart</p>
-        <h1 className="font-display text-4xl sm:text-5xl text-[#1A4331] tracking-tight mb-12">Your basket</h1>
+    <div data-testid="cart-page">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-20">
+        <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#FF2A00] mb-3">⬤ YOUR BAG / {items.length}</p>
+        <h1 className="font-display text-7xl sm:text-8xl leading-[0.85] mb-12">THE BAG.</h1>
 
-        <div className="grid lg:grid-cols-3 gap-10">
-          <div className="lg:col-span-2 space-y-4" data-testid="cart-items-list">
-            {items.map((it) => (
-              <div key={it.product_id} className="bg-white rounded-3xl p-4 sm:p-6 border border-[#E5E7EB]/60 flex gap-4 items-center" data-testid={`cart-item-${it.product_id}`}>
-                <Link to={`/product/${it.product_id}`} className="shrink-0">
-                  <img src={it.image} alt={it.name} className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover" />
-                </Link>
-                <div className="flex-1 min-w-0">
-                  <Link to={`/product/${it.product_id}`} className="font-display text-xl text-[#1A4331] hover:text-[#C25934] block truncate">{it.name}</Link>
-                  <p className="text-[#849C8D] text-sm mt-1">${it.price.toFixed(2)}</p>
-                  <div className="flex items-center gap-3 mt-3">
-                    <button onClick={() => dispatch(updateQuantity({ product_id: it.product_id, quantity: it.quantity - 1 }))}
-                      className="w-8 h-8 rounded-full border border-[#E5E7EB] grid place-items-center text-[#1A4331] hover:bg-[#849C8D]/10" data-testid={`qty-dec-${it.product_id}`}>
-                      <Minus className="w-3 h-3" />
-                    </button>
-                    <span className="w-6 text-center text-sm font-medium" data-testid={`qty-val-${it.product_id}`}>{it.quantity}</span>
-                    <button onClick={() => dispatch(updateQuantity({ product_id: it.product_id, quantity: it.quantity + 1 }))}
-                      className="w-8 h-8 rounded-full border border-[#E5E7EB] grid place-items-center text-[#1A4331] hover:bg-[#849C8D]/10" data-testid={`qty-inc-${it.product_id}`}>
-                      <Plus className="w-3 h-3" />
+        <div className="grid lg:grid-cols-12 gap-10">
+          <div className="lg:col-span-8 space-y-px bg-white/10" data-testid="cart-items-list">
+            {items.map((it) => {
+              const key = cartItemKey(it);
+              return (
+                <div key={key} className="bg-[#050505] p-4 sm:p-6 flex gap-4 items-center" data-testid={`cart-item-${key}`}>
+                  <Link to={`/product/${it.product_id}`} className="shrink-0">
+                    <img src={it.image} alt={it.name} className="w-24 h-32 sm:w-28 sm:h-36 object-cover" />
+                  </Link>
+                  <div className="flex-1 min-w-0">
+                    <Link to={`/product/${it.product_id}`} className="font-display text-xl hover:text-[#FF2A00] transition-colors block truncate">{it.name}</Link>
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-white/50 mt-1">{it.size} · {it.color}</p>
+                    <p className="font-mono text-sm mt-2">${it.price.toFixed(2)}</p>
+                    <div className="flex items-center gap-3 mt-3">
+                      <button onClick={() => dispatch(updateQuantity({ key, quantity: it.quantity - 1 }))}
+                        className="w-7 h-7 grid place-items-center border border-white/20 hover:bg-white/5" data-testid={`qty-dec-${key}`}>
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="font-mono text-sm tabular-nums w-5 text-center" data-testid={`qty-${key}`}>{it.quantity}</span>
+                      <button onClick={() => dispatch(updateQuantity({ key, quantity: it.quantity + 1 }))}
+                        className="w-7 h-7 grid place-items-center border border-white/20 hover:bg-white/5" data-testid={`qty-inc-${key}`}>
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono text-base" data-testid={`item-total-${key}`}>${(it.price * it.quantity).toFixed(2)}</p>
+                    <button onClick={() => dispatch(removeFromCart(key))}
+                      className="mt-3 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-white/50 hover:text-[#FF2A00]" data-testid={`remove-${key}`}>
+                      <X className="w-3 h-3" /> Remove
                     </button>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-semibold text-[#1A4331]" data-testid={`item-total-${it.product_id}`}>${(it.price * it.quantity).toFixed(2)}</p>
-                  <button onClick={() => dispatch(removeFromCart(it.product_id))}
-                    className="mt-3 inline-flex items-center gap-1 text-xs text-[#849C8D] hover:text-[#C25934]" data-testid={`remove-${it.product_id}`}>
-                    <X className="w-3 h-3" /> Remove
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          <div>
-            <div className="bg-[#1A4331] text-[#FAF9F6] rounded-3xl p-8 sticky top-28" data-testid="cart-summary">
-              <h2 className="font-display text-2xl mb-6">Order summary</h2>
-              <div className="space-y-3 text-sm">
-                <div className="flex justify-between"><span className="text-white/70">Subtotal</span><span data-testid="subtotal">${subtotal.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span className="text-white/70">Shipping</span><span data-testid="shipping-cost">{shipping === 0 ? "Free" : `$${shipping.toFixed(2)}`}</span></div>
+          <div className="lg:col-span-4">
+            <div className="bg-[#0A0A0A] border border-white/15 p-8 lg:sticky lg:top-28" data-testid="cart-summary">
+              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#FF2A00] mb-2">⬤ ORDER</p>
+              <h2 className="font-display text-3xl mb-8">SUMMARY.</h2>
+
+              <div className="mb-8 pb-8 border-b border-white/10">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-white/50 mb-3">PROMO CODE</p>
+                <div className="flex">
+                  <input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())}
+                    placeholder="GENZ10" disabled={!!appliedCoupon}
+                    className="flex-1 px-3 py-2.5 bg-transparent border border-white/20 focus:border-[#FF2A00] outline-none font-mono text-sm disabled:opacity-50" data-testid="coupon-input" />
+                  <button onClick={appliedCoupon ? () => { setAppliedCoupon(null); setCoupon(""); } : applyCoupon}
+                    disabled={applyingCoupon}
+                    className="px-4 btn-secondary font-mono text-xs uppercase tracking-widest disabled:opacity-50" data-testid="apply-coupon-btn">
+                    {appliedCoupon ? "✕" : applyingCoupon ? "..." : "Apply"}
+                  </button>
+                </div>
+                {appliedCoupon && (
+                  <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-[#FF2A00] inline-flex items-center gap-1" data-testid="coupon-applied">
+                    <Tag className="w-3 h-3" /> {appliedCoupon.code} · {appliedCoupon.discount_percent}% off
+                  </p>
+                )}
+                {!appliedCoupon && (
+                  <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-white/40">Try: GENZ10 · DROP20 · LAUNCH50</p>
+                )}
               </div>
+
+              <div className="space-y-3 font-mono text-sm">
+                <div className="flex justify-between"><span className="text-white/50">Subtotal</span><span data-testid="subtotal">${subtotal.toFixed(2)}</span></div>
+                {discount > 0 && <div className="flex justify-between text-[#FF2A00]"><span>Discount</span><span data-testid="discount">−${discount.toFixed(2)}</span></div>}
+                <div className="flex justify-between"><span className="text-white/50">Shipping</span><span data-testid="shipping">{shipping === 0 ? "FREE" : `$${shipping.toFixed(2)}`}</span></div>
+              </div>
+
               <div className="border-t border-white/15 my-6"></div>
-              <div className="flex justify-between text-lg font-semibold">
-                <span>Total</span><span data-testid="cart-total">${total.toFixed(2)}</span>
+
+              <div className="flex justify-between font-mono text-xl">
+                <span>TOTAL</span>
+                <span data-testid="cart-total">${total.toFixed(2)}</span>
               </div>
-              <button onClick={handleCheckout} disabled={loading}
-                className="mt-8 w-full px-6 py-4 rounded-full bg-[#C25934] text-white font-medium hover:bg-[#a64829] active:scale-95 transition-all disabled:opacity-50" data-testid="checkout-btn">
-                {loading ? "Redirecting..." : "Checkout securely"}
+
+              <button onClick={handleCheckout} disabled={checkingOut}
+                className="mt-8 w-full px-6 py-4 btn-primary font-mono text-xs uppercase tracking-widest disabled:opacity-50" data-testid="checkout-btn">
+                {checkingOut ? "Redirecting..." : "Checkout securely →"}
               </button>
-              <p className="text-xs text-white/50 text-center mt-4">Payments by Stripe · 100% secure</p>
+              <p className="font-mono text-[9px] uppercase tracking-widest text-white/40 text-center mt-4">Payments by Stripe · SSL secured</p>
             </div>
           </div>
         </div>

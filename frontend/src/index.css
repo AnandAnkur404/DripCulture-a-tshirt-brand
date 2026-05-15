@@ -2,102 +2,130 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Manrope:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-  --bg: #FAF9F6;
-  --surface: #FFFFFF;
-  --forest: #1A4331;
-  --forest-hover: #133224;
-  --sage: #849C8D;
-  --terracotta: #C25934;
-  --text: #1F2937;
-  --text-mute: #4B5563;
-  --border: #E5E7EB;
+  --bg: #050505;
+  --surface: #0A0A0A;
+  --surface-2: #141414;
+  --text: #F5F5F5;
+  --text-mute: #A3A3A3;
+  --accent: #FF2A00;
+  --accent-hover: #CC2200;
+  --border: rgba(255, 255, 255, 0.15);
 }
 
 @layer base {
   :root {
-    --background: 40 33% 97%;
-    --foreground: 220 13% 18%;
-    --card: 0 0% 100%;
-    --card-foreground: 220 13% 18%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 13% 18%;
-    --primary: 153 45% 18%;
-    --primary-foreground: 40 33% 97%;
-    --secondary: 138 11% 58%;
-    --secondary-foreground: 153 45% 18%;
-    --muted: 40 20% 94%;
-    --muted-foreground: 220 9% 38%;
-    --accent: 16 56% 49%;
-    --accent-foreground: 40 33% 97%;
+    --background: 0 0% 2%;
+    --foreground: 0 0% 96%;
+    --card: 0 0% 4%;
+    --card-foreground: 0 0% 96%;
+    --popover: 0 0% 4%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 12 100% 50%;
+    --primary-foreground: 0 0% 96%;
+    --secondary: 0 0% 8%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 0 0% 8%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 12 100% 50%;
+    --accent-foreground: 0 0% 96%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 153 45% 18%;
-    --radius: 0.75rem;
+    --border: 0 0% 15%;
+    --input: 0 0% 15%;
+    --ring: 12 100% 50%;
+    --radius: 0;
   }
 }
 
-* { border-color: hsl(var(--border)); }
+* { border-color: var(--border); }
 
 html, body {
   margin: 0;
   background-color: var(--bg);
   color: var(--text);
-  font-family: 'Manrope', system-ui, sans-serif;
+  font-family: 'Outfit', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-.font-display { font-family: 'Playfair Display', serif; letter-spacing: -0.02em; }
-.font-sans { font-family: 'Manrope', system-ui, sans-serif; }
+.font-display { font-family: 'Anton', sans-serif; letter-spacing: -0.01em; text-transform: uppercase; }
+.font-body { font-family: 'Outfit', system-ui, sans-serif; }
+.font-mono { font-family: 'Space Mono', monospace; }
 
-/* Glass header */
-.glass-header {
-  background: rgba(250, 249, 246, 0.78);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+/* Sticky scrolling brand strip animation */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee {
+  display: inline-flex;
+  animation: marquee 30s linear infinite;
 }
 
-/* Product card hover */
-.product-card {
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
+/* Underline grow on links */
+.link-underline {
+  position: relative;
 }
-.product-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 20px 40px rgba(26, 67, 49, 0.10);
+.link-underline::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: -4px;
+  width: 100%; height: 1px;
+  background: currentColor;
+  transform: scaleX(0); transform-origin: right;
+  transition: transform 0.4s cubic-bezier(0.86, 0, 0.07, 1);
 }
+.link-underline:hover::after { transform: scaleX(1); transform-origin: left; }
 
-/* Subtle grain overlay for hero */
-.grain::before {
-  content: "";
-  position: absolute; inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' /%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.6;
-  pointer-events: none;
-  mix-blend-mode: multiply;
+/* Buttons */
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.1s ease;
 }
+.btn-primary:hover { background: #fff; color: #050505; }
+.btn-primary:active { transform: scale(0.98); }
 
-/* Subtle entrance */
+.btn-secondary {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  background: transparent;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.btn-secondary:hover { background: #fff; color: #050505; }
+
+/* Glitch text */
+@keyframes glitch {
+  0%, 100% { text-shadow: 0 0 0 transparent; }
+  20% { text-shadow: 2px 0 var(--accent), -2px 0 #fff; }
+  40% { text-shadow: -2px 0 var(--accent), 2px 0 #fff; }
+}
+.glitch:hover { animation: glitch 0.3s linear; }
+
+/* Fade up entrance */
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(16px); }
+  from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.fade-up { animation: fadeUp 0.7s ease-out both; }
+.fade-up { animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .delay-1 { animation-delay: 0.1s; }
 .delay-2 { animation-delay: 0.2s; }
 .delay-3 { animation-delay: 0.3s; }
 
-/* Custom selection */
-::selection {
-  background-color: rgba(26, 67, 49, 0.15);
-  color: var(--forest);
-}
-
-/* Hide scrollbar but keep functionality */
-.hide-scrollbar::-webkit-scrollbar { display: none; }
-.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+::selection { background: var(--accent); color: #fff; }
 
 button { font-family: inherit; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #050505; }
+::-webkit-scrollbar-thumb { background: #2a2a2a; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* Hide spinner inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}

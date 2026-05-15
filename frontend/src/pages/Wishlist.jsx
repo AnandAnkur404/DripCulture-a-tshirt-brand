@@ -9,21 +9,20 @@ export default function Wishlist() {
   const wished = products.filter((p) => ids.includes(p.id));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20" data-testid="wishlist-page">
-      <p className="text-xs uppercase tracking-[0.25em] text-[#C25934] font-bold mb-3">Saved</p>
-      <h1 className="font-display text-4xl sm:text-5xl text-[#1A4331] tracking-tight">Your wishlist</h1>
-      <p className="text-[#4B5563] mt-3">{wished.length} plants waiting for the right moment</p>
+    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-20" data-testid="wishlist-page">
+      <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#FF2A00] mb-3">⬤ SAVED / {wished.length}</p>
+      <h1 className="font-display text-7xl sm:text-8xl leading-[0.85]">WISHLIST.</h1>
 
       {wished.length === 0 ? (
-        <div className="text-center py-24 mt-12" data-testid="empty-wishlist">
-          <Heart className="w-12 h-12 mx-auto text-[#849C8D] mb-6" strokeWidth={1.5} />
-          <p className="font-display text-2xl text-[#1A4331]">Nothing saved yet</p>
-          <Link to="/shop" className="mt-6 inline-block px-6 py-3 rounded-full bg-[#1A4331] text-white text-sm" data-testid="wishlist-shop-link">
-            Discover plants
+        <div className="text-center py-24 mt-12 border border-white/10" data-testid="empty-wishlist">
+          <Heart className="w-12 h-12 mx-auto text-white/30 mb-6" strokeWidth={1.5} />
+          <p className="font-display text-4xl">NOTHING SAVED.</p>
+          <Link to="/shop" className="mt-8 inline-block px-6 py-3 btn-primary font-mono text-xs uppercase tracking-widest" data-testid="wishlist-shop-link">
+            Find your fit
           </Link>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8 mt-12">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4 mt-12">
           {wished.map((p) => <ProductCard key={p.id} product={p} />)}
         </div>
       )}

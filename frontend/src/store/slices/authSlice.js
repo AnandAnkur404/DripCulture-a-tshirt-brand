@@ -3,74 +3,60 @@ import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-const storedToken = localStorage.getItem("verdant_token");
-const storedUser = localStorage.getItem("verdant_user");
-
-export const loginUser = createAsyncThunk(
-  "auth/login",
-  async ({ email, password }, { rejectWithValue }) => {
+export const fetchMe = createAsyncThunk(
+  "auth/fetchMe",
+  async (_, { rejectWithValue }) => {
     try {
-      const { data } = await axios.post(`${API}/auth/login`, { email, password });
-      localStorage.setItem("verdant_token", data.token);
-      localStorage.setItem("verdant_user", JSON.stringify(data.user));
+      const { data } = await axios.get(`${API}/auth/me`, { withCredentials: true });
       return data;
     } catch (e) {
-      const d = e.response?.data?.detail;
-      return rejectWithValue(typeof d === "string" ? d : "Login failed");
+      return rejectWithValue("not_authed");
     }
   }
 );
 
-export const registerUser = createAsyncThunk(
-  "auth/register",
-  async ({ name, email, password }, { rejectWithValue }) => {
+export const exchangeSession = createAsyncThunk(
+  "auth/exchangeSession",
+  async (sessionId, { rejectWithValue }) => {
     try {
-      const { data } = await axios.post(`${API}/auth/register`, { name, email, password });
-      // After register, login to get token
-      const login = await axios.post(`${API}/auth/login`, { email, password });
-      localStorage.setItem("verdant_token", login.data.token);
-      localStorage.setItem("verdant_user", JSON.stringify(login.data.user));
-      return { token: login.data.token, user: data };
+      const { data } = await axios.post(
+        `${API}/auth/session`,
+        null,
+        { headers: { "X-Session-ID": sessionId }, withCredentials: true }
+      );
+      return data;
     } catch (e) {
-      const d = e.response?.data?.detail;
-      return rejectWithValue(typeof d === "string" ? d : "Registration failed");
+      return rejectWithValue("Session exchange failed");
     }
+  }
+);
+
+export const logoutUser = createAsyncThunk(
+  "auth/logout",
+  async () => {
+    try {
+      await axios.post(`${API}/auth/logout`, null, { withCredentials: true });
+    } catch {}
+    return true;
   }
 );
 
 const authSlice = createSlice({
   name: "auth",
   initialState: {
-    user: storedUser ? JSON.parse(storedUser) : null,
-    token: storedToken || null,
-    loading: false,
-    error: null,
+    user: null,
+    status: "idle", // idle | loading | authed | unauthed
   },
-  reducers: {
-    logout: (state) => {
-      state.user = null;
-      state.token = null;
-      localStorage.removeItem("verdant_token");
-      localStorage.removeItem("verdant_user");
-    },
-    clearError: (state) => {
-      state.error = null;
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(loginUser.pending, (s) => { s.loading = true; s.error = null; })
-      .addCase(loginUser.fulfilled, (s, a) => {
-        s.loading = false; s.user = a.payload.user; s.token = a.payload.token;
-      })
-      .addCase(loginUser.rejected, (s, a) => { s.loading = false; s.error = a.payload; })
-      .addCase(registerUser.pending, (s) => { s.loading = true; s.error = null; })
-      .addCase(registerUser.fulfilled, (s, a) => {
-        s.loading = false; s.user = a.payload.user; s.token = a.payload.token;
-      })
-      .addCase(registerUser.rejected, (s, a) => { s.loading = false; s.error = a.payload; });
+      .addCase(fetchMe.pending, (s) => { s.status = "loading"; })
+      .addCase(fetchMe.fulfilled, (s, a) => { s.status = "authed"; s.user = a.payload; })
+      .addCase(fetchMe.rejected, (s) => { s.status = "unauthed"; s.user = null; })
+      .addCase(exchangeSession.fulfilled, (s, a) => { s.status = "authed"; s.user = a.payload; })
+      .addCase(exchangeSession.rejected, (s) => { s.status = "unauthed"; })
+      .addCase(logoutUser.fulfilled, (s) => { s.status = "unauthed"; s.user = null; });
   },
 });
 
-export const { logout, clearError } = authSlice.actions;
 export default authSlice.reducer;

@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { Heart, ShoppingBag } from "lucide-react";
-import { addToCart } from "../store/slices/cartSlice";
+import { Heart } from "lucide-react";
 import { toggleWishlist } from "../store/slices/wishlistSlice";
 import { toast } from "sonner";
 
@@ -9,43 +8,42 @@ export default function ProductCard({ product }) {
   const dispatch = useDispatch();
   const wished = useSelector((s) => s.wishlist.ids.includes(product.id));
 
-  const handleAdd = (e) => {
-    e.preventDefault();
-    dispatch(addToCart(product));
-    toast.success(`${product.name} added to cart`);
-  };
-
   const handleWish = (e) => {
     e.preventDefault();
+    e.stopPropagation();
     dispatch(toggleWishlist(product.id));
-    toast(wished ? "Removed from wishlist" : "Added to wishlist");
+    toast(wished ? "Removed from wishlist" : "Saved to wishlist");
   };
 
   return (
-    <Link to={`/product/${product.id}`} className="product-card group block bg-white rounded-3xl overflow-hidden border border-[#E5E7EB]/60 shadow-[0_8px_30px_rgba(0,0,0,0.04)]" data-testid={`product-card-${product.id}`}>
-      <div className="relative aspect-[4/5] bg-[#FAF9F6] overflow-hidden">
+    <Link to={`/product/${product.id}`} className="group block border border-white/10 hover:border-[#FF2A00] transition-colors" data-testid={`product-card-${product.id}`}>
+      <div className="relative aspect-[4/5] bg-[#0A0A0A] overflow-hidden">
         <img src={product.image} alt={product.name} loading="lazy"
-          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+          className="absolute inset-0 w-full h-full object-cover transition-transform duration-[800ms] group-hover:scale-[1.04]" />
         <button onClick={handleWish}
-          className={`absolute top-4 right-4 w-10 h-10 rounded-full grid place-items-center backdrop-blur-md transition-all ${wished ? "bg-[#C25934] text-white" : "bg-white/80 text-[#1A4331] hover:bg-white"}`}
+          className={`absolute top-3 right-3 w-9 h-9 grid place-items-center transition-colors ${wished ? "bg-[#FF2A00] text-white" : "bg-[#050505]/70 text-white hover:bg-[#FF2A00]"}`}
           data-testid={`wishlist-toggle-${product.id}`}>
-          <Heart className="w-4 h-4" strokeWidth={1.8} fill={wished ? "currentColor" : "none"} />
+          <Heart className="w-3.5 h-3.5" strokeWidth={1.8} fill={wished ? "currentColor" : "none"} />
         </button>
-        {product.tags?.includes("popular") && (
-          <span className="absolute top-4 left-4 rounded-full bg-[#C25934]/10 text-[#C25934] px-3 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md" data-testid={`badge-${product.id}`}>Bestseller</span>
+        {product.tags?.includes("bestseller") && (
+          <span className="absolute top-3 left-3 font-mono text-[9px] uppercase tracking-widest bg-white text-black px-2 py-1" data-testid={`badge-best-${product.id}`}>BESTSELLER</span>
         )}
-      </div>
-      <div className="p-5 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-widest text-[#849C8D] mb-1">{product.category}</p>
-          <h3 className="font-display text-lg text-[#1F2937] truncate">{product.name}</h3>
-          <p className="text-base font-semibold text-[#1A4331] mt-1">${product.price.toFixed(2)}</p>
+        {product.tags?.includes("limited") && (
+          <span className="absolute top-3 left-3 font-mono text-[9px] uppercase tracking-widest bg-[#FF2A00] text-white px-2 py-1" data-testid={`badge-limited-${product.id}`}>LIMITED</span>
+        )}
+        {product.tags?.includes("new") && (
+          <span className="absolute top-3 left-3 font-mono text-[9px] uppercase tracking-widest bg-black text-white border border-white/30 px-2 py-1" data-testid={`badge-new-${product.id}`}>NEW</span>
+        )}
+        <div className="absolute bottom-0 left-0 right-0 bg-[#050505]/0 group-hover:bg-[#050505]/90 transition-colors duration-300 p-4 translate-y-full group-hover:translate-y-0">
+          <p className="font-mono text-[10px] uppercase tracking-widest text-white">View product →</p>
         </div>
-        <button onClick={handleAdd}
-          className="shrink-0 w-11 h-11 rounded-full bg-[#1A4331] text-white grid place-items-center hover:bg-[#133224] transition-all active:scale-95 shadow-md hover:shadow-lg"
-          data-testid={`add-to-cart-${product.id}`}>
-          <ShoppingBag className="w-4 h-4" strokeWidth={1.8} />
-        </button>
+      </div>
+      <div className="border-t border-white/10 p-4 flex items-center justify-between">
+        <div className="min-w-0">
+          <p className="font-display text-base text-white truncate">{product.name}</p>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-white/50 mt-0.5">{product.drop}</p>
+        </div>
+        <p className="font-mono text-sm shrink-0 ml-3">${product.price}</p>
       </div>
     </Link>
   );

@@ -1,10 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit";
 
 const load = () => {
-  try { return JSON.parse(localStorage.getItem("verdant_wishlist") || "[]"); }
+  try { return JSON.parse(localStorage.getItem("drip_wishlist") || "[]"); }
   catch { return []; }
 };
-const persist = (ids) => localStorage.setItem("verdant_wishlist", JSON.stringify(ids));
+const persist = (ids) => localStorage.setItem("drip_wishlist", JSON.stringify(ids));
 
 const wishlistSlice = createSlice({
   name: "wishlist",
@@ -12,11 +12,8 @@ const wishlistSlice = createSlice({
   reducers: {
     toggleWishlist: (state, action) => {
       const id = action.payload;
-      if (state.ids.includes(id)) {
-        state.ids = state.ids.filter((x) => x !== id);
-      } else {
-        state.ids.push(id);
-      }
+      if (state.ids.includes(id)) state.ids = state.ids.filter((x) => x !== id);
+      else state.ids.push(id);
       persist(state.ids);
     },
   },

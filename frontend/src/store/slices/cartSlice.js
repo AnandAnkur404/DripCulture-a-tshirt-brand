@@ -1,41 +1,43 @@
 import { createSlice } from "@reduxjs/toolkit";
 
 const loadCart = () => {
-  try {
-    const c = localStorage.getItem("verdant_cart");
-    return c ? JSON.parse(c) : [];
-  } catch { return []; }
+  try { return JSON.parse(localStorage.getItem("drip_cart") || "[]"); }
+  catch { return []; }
 };
+const persist = (items) => localStorage.setItem("drip_cart", JSON.stringify(items));
 
-const persist = (items) => localStorage.setItem("verdant_cart", JSON.stringify(items));
+// Items are keyed by product_id + size + color (each variant is its own line)
+const makeKey = (item) => `${item.product_id}__${item.size}__${item.color}`;
 
 const cartSlice = createSlice({
   name: "cart",
   initialState: { items: loadCart() },
   reducers: {
     addToCart: (state, action) => {
-      const product = action.payload;
-      const existing = state.items.find((i) => i.product_id === product.id);
-      if (existing) {
-        existing.quantity += 1;
-      } else {
-        state.items.push({
-          product_id: product.id,
-          name: product.name,
-          price: product.price,
-          image: product.image,
-          quantity: 1,
-        });
-      }
+      const { product, size, color, image } = action.payload;
+      const newItem = {
+        product_id: product.id,
+        name: product.name,
+        price: product.price,
+        size,
+        color,
+        image: image || product.image,
+        quantity: 1,
+      };
+      const key = makeKey(newItem);
+      const existing = state.items.find((i) => makeKey(i) === key);
+      if (existing) existing.quantity += 1;
+      else state.items.push(newItem);
       persist(state.items);
     },
     removeFromCart: (state, action) => {
-      state.items = state.items.filter((i) => i.product_id !== action.payload);
+      // payload is key string
+      state.items = state.items.filter((i) => makeKey(i) !== action.payload);
       persist(state.items);
     },
     updateQuantity: (state, action) => {
-      const { product_id, quantity } = action.payload;
-      const item = state.items.find((i) => i.product_id === product_id);
+      const { key, quantity } = action.payload;
+      const item = state.items.find((i) => makeKey(i) === key);
       if (item) {
         item.quantity = Math.max(1, quantity);
         persist(state.items);
@@ -49,4 +51,5 @@ const cartSlice = createSlice({
 });
 
 export const { addToCart, removeFromCart, updateQuantity, clearCart } = cartSlice.actions;
+export const cartItemKey = makeKey;
 export default cartSlice.reducer;

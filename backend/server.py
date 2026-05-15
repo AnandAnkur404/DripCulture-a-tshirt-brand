@@ -6,13 +6,11 @@ load_dotenv(ROOT_DIR / '.env')
 
 import os
 import logging
-import bcrypt
-import jwt
 import uuid
+import httpx
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional, Dict
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from typing import List, Optional
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Header, Depends
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field
@@ -31,48 +29,55 @@ db = client[os.environ['DB_NAME']]
 
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
-security = HTTPBearer(auto_error=False)
 
-JWT_ALGORITHM = "HS256"
-JWT_SECRET = os.environ["JWT_SECRET"]
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+# Coupons table (server-side authoritative)
+COUPONS = {
+    "GENZ10": 10,
+    "DROP20": 20,
+    "LAUNCH50": 50,
+}
+
+# ----- Auth helpers -----
+async def get_current_user(request: Request) -> dict:
+    token = request.cookies.get("session_token")
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid session")
+    exp = session["expires_at"]
+    if isinstance(exp, str):
+        exp = datetime.fromisoformat(exp)
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="Session expired")
+    user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
 
 
-# ----- Password utils -----
-def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
-
-
-def verify_password(plain: str, hashed: str) -> bool:
-    return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
-
-
-def create_access_token(user_id: str, email: str) -> str:
-    payload = {
-        "sub": user_id,
-        "email": email,
-        "exp": datetime.now(timezone.utc) + timedelta(days=7),
-        "type": "access",
-    }
-    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+async def get_optional_user(request: Request) -> Optional[dict]:
+    try:
+        return await get_current_user(request)
+    except HTTPException:
+        return None
 
 
 # ----- Models -----
-class RegisterRequest(BaseModel):
-    name: str = Field(..., min_length=1, max_length=100)
-    email: EmailStr
-    password: str = Field(..., min_length=6, max_length=100)
-
-
-class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str
-
-
-class UserResponse(BaseModel):
-    id: str
-    name: str
+class SessionResponse(BaseModel):
+    user_id: str
     email: str
-    role: str = "user"
+    name: str
+    picture: Optional[str] = None
 
 
 class ReviewCreate(BaseModel):
@@ -96,12 +101,15 @@ class CartItem(BaseModel):
     name: str
     price: float
     quantity: int = Field(..., ge=1)
+    size: str
+    color: str
     image: Optional[str] = None
 
 
 class CheckoutCreateRequest(BaseModel):
     items: List[CartItem]
     origin_url: str
+    coupon: Optional[str] = None
 
 
 class CheckoutCreateResponse(BaseModel):
@@ -116,101 +124,116 @@ class CheckoutStatusOut(BaseModel):
     currency: str
 
 
-# ----- Auth dependency -----
-async def get_current_user(
-    request: Request,
-    creds: Optional[HTTPAuthorizationCredentials] = Depends(security),
-) -> dict:
-    token = None
-    if creds and creds.scheme.lower() == "bearer":
-        token = creds.credentials
-    if not token:
-        token = request.cookies.get("access_token")
-    if not token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Token expired")
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid token")
-
-    user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
-    if not user:
-        raise HTTPException(status_code=401, detail="User not found")
-    return user
+class CouponValidate(BaseModel):
+    code: str
 
 
-# ----- Auth Routes -----
-@api_router.post("/auth/register", response_model=UserResponse)
-async def register(req: RegisterRequest, response: Response):
-    email = req.email.lower().strip()
-    if await db.users.find_one({"email": email}):
-        raise HTTPException(status_code=400, detail="Email already registered")
-    user_id = str(uuid.uuid4())
-    user_doc = {
-        "id": user_id,
-        "name": req.name.strip(),
-        "email": email,
-        "password_hash": hash_password(req.password),
-        "role": "user",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    await db.users.insert_one(user_doc)
-    token = create_access_token(user_id, email)
-    response.set_cookie("access_token", token, httponly=True, samesite="lax", max_age=604800)
-    return UserResponse(id=user_id, name=req.name, email=email, role="user")
+class CouponResponse(BaseModel):
+    code: str
+    discount_percent: int
 
 
-@api_router.post("/auth/login")
-async def login(req: LoginRequest, response: Response):
-    email = req.email.lower().strip()
-    user = await db.users.find_one({"email": email}, {"_id": 0})
-    if not user or not verify_password(req.password, user["password_hash"]):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    token = create_access_token(user["id"], email)
-    response.set_cookie("access_token", token, httponly=True, samesite="lax", max_age=604800)
-    return {
-        "token": token,
-        "user": {
-            "id": user["id"],
-            "name": user["name"],
-            "email": user["email"],
-            "role": user.get("role", "user"),
-        },
-    }
+class NewsletterCreate(BaseModel):
+    email: EmailStr
 
 
-@api_router.get("/auth/me", response_model=UserResponse)
+# ----- Auth Routes (Emergent Google) -----
+@api_router.post("/auth/session", response_model=SessionResponse)
+async def create_session(response: Response, x_session_id: str = Header(...)):
+    """Exchange Emergent session_id for our session_token."""
+    async with httpx.AsyncClient(timeout=15.0) as http:
+        r = await http.get(
+            "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+            headers={"X-Session-ID": x_session_id},
+        )
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid session_id")
+    data = r.json()
+    email = data["email"].lower().strip()
+    name = data.get("name") or email.split("@")[0]
+    picture = data.get("picture")
+    session_token = data["session_token"]
+
+    # Upsert user
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing:
+        user_id = existing["user_id"]
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {"name": name, "picture": picture, "last_login": datetime.now(timezone.utc).isoformat()}},
+        )
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        await db.users.insert_one({
+            "user_id": user_id,
+            "email": email,
+            "name": name,
+            "picture": picture,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+
+    # Save session
+    await db.user_sessions.update_one(
+        {"session_token": session_token},
+        {"$set": {
+            "session_token": session_token,
+            "user_id": user_id,
+            "expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }},
+        upsert=True,
+    )
+
+    # Set httpOnly cookie
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        max_age=7 * 24 * 60 * 60,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        path="/",
+    )
+    return SessionResponse(user_id=user_id, email=email, name=name, picture=picture)
+
+
+@api_router.get("/auth/me", response_model=SessionResponse)
 async def me(current: dict = Depends(get_current_user)):
-    return UserResponse(
-        id=current["id"],
-        name=current["name"],
+    return SessionResponse(
+        user_id=current["user_id"],
         email=current["email"],
-        role=current.get("role", "user"),
+        name=current["name"],
+        picture=current.get("picture"),
     )
 
 
 @api_router.post("/auth/logout")
-async def logout(response: Response):
-    response.delete_cookie("access_token")
+async def logout(request: Request, response: Response):
+    token = request.cookies.get("session_token")
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+    if token:
+        await db.user_sessions.delete_one({"session_token": token})
+    response.delete_cookie("session_token", path="/")
     return {"ok": True}
 
 
 # ----- Reviews -----
 @api_router.post("/reviews", response_model=ReviewResponse)
 async def create_review(req: ReviewCreate, current: dict = Depends(get_current_user)):
-    review_doc = {
+    doc = {
         "id": str(uuid.uuid4()),
         "product_id": req.product_id,
-        "user_id": current["id"],
+        "user_id": current["user_id"],
         "user_name": current["name"],
         "rating": req.rating,
         "comment": req.comment,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
-    await db.reviews.insert_one(review_doc.copy())
-    return ReviewResponse(**review_doc)
+    await db.reviews.insert_one(doc.copy())
+    return ReviewResponse(**doc)
 
 
 @api_router.get("/reviews/{product_id}", response_model=List[ReviewResponse])
@@ -219,19 +242,51 @@ async def list_reviews(product_id: str):
     return [ReviewResponse(**i) for i in items]
 
 
+# ----- Coupons -----
+@api_router.post("/coupons/validate", response_model=CouponResponse)
+async def validate_coupon(req: CouponValidate):
+    code = req.code.upper().strip()
+    if code not in COUPONS:
+        raise HTTPException(status_code=404, detail="Invalid coupon code")
+    return CouponResponse(code=code, discount_percent=COUPONS[code])
+
+
+# ----- Newsletter -----
+@api_router.post("/newsletter")
+async def subscribe(req: NewsletterCreate):
+    email = req.email.lower().strip()
+    await db.newsletter.update_one(
+        {"email": email},
+        {"$set": {"email": email, "subscribed_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True,
+    )
+    return {"ok": True, "email": email}
+
+
 # ----- Stripe Checkout -----
 @api_router.post("/checkout/session", response_model=CheckoutCreateResponse)
-async def create_checkout_session(req: CheckoutCreateRequest, http_request: Request):
+async def create_checkout_session(req: CheckoutCreateRequest, http_request: Request,
+                                  current: Optional[dict] = Depends(get_optional_user)):
     if not req.items:
         raise HTTPException(status_code=400, detail="Cart is empty")
 
-    # Server-side authoritative total (using prices passed but validated to be positive)
-    total = 0.0
+    subtotal = 0.0
     for it in req.items:
         if it.price <= 0 or it.quantity <= 0:
             raise HTTPException(status_code=400, detail="Invalid item price/qty")
-        total += float(it.price) * int(it.quantity)
-    total = round(total, 2)
+        subtotal += float(it.price) * int(it.quantity)
+
+    discount_percent = 0
+    coupon_code = None
+    if req.coupon:
+        code = req.coupon.upper().strip()
+        if code in COUPONS:
+            discount_percent = COUPONS[code]
+            coupon_code = code
+
+    total = round(subtotal * (1 - discount_percent / 100), 2)
+    if total < 0.5:
+        raise HTTPException(status_code=400, detail="Order total too small")
 
     host_url = str(http_request.base_url).rstrip("/")
     webhook_url = f"{host_url}/api/webhook/stripe"
@@ -240,19 +295,13 @@ async def create_checkout_session(req: CheckoutCreateRequest, http_request: Requ
     success_url = f"{req.origin_url}/checkout/success?session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{req.origin_url}/cart"
 
-    # Try to identify user (optional, no error if anonymous)
-    user_email = "guest"
-    try:
-        token = http_request.cookies.get("access_token")
-        if token:
-            payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-            user_email = payload.get("email", "guest")
-    except Exception:
-        pass
+    user_email = current["email"] if current else "guest"
 
     metadata = {
         "user_email": user_email,
         "items_count": str(len(req.items)),
+        "coupon": coupon_code or "",
+        "discount_percent": str(discount_percent),
     }
 
     checkout_req = CheckoutSessionRequest(
@@ -269,6 +318,9 @@ async def create_checkout_session(req: CheckoutCreateRequest, http_request: Requ
         "session_id": session.session_id,
         "user_email": user_email,
         "amount": total,
+        "subtotal": round(subtotal, 2),
+        "discount_percent": discount_percent,
+        "coupon": coupon_code,
         "currency": "usd",
         "items": [it.model_dump() for it in req.items],
         "metadata": metadata,
@@ -289,11 +341,11 @@ async def get_checkout_status(session_id: str, http_request: Request):
     host_url = str(http_request.base_url).rstrip("/")
     webhook_url = f"{host_url}/api/webhook/stripe"
     stripe_checkout = StripeCheckout(api_key=os.environ["STRIPE_API_KEY"], webhook_url=webhook_url)
+
     try:
         status_resp: CheckoutStatusResponse = await stripe_checkout.get_checkout_status(session_id)
     except Exception as e:
         logger.warning(f"Stripe status lookup failed for {session_id}: {e}")
-        # Fall back to cached transaction state so the frontend poll continues to work
         return CheckoutStatusOut(
             status=txn.get("status", "pending"),
             payment_status=txn.get("payment_status", "pending"),
@@ -308,9 +360,8 @@ async def get_checkout_status(session_id: str, http_request: Request):
                 "status": status_resp.status,
                 "payment_status": status_resp.payment_status,
                 "updated_at": datetime.now(timezone.utc).isoformat(),
-            }}
+            }},
         )
-        # Create order record
         await db.orders.insert_one({
             "id": str(uuid.uuid4()),
             "session_id": session_id,
@@ -327,7 +378,7 @@ async def get_checkout_status(session_id: str, http_request: Request):
             {"$set": {
                 "status": status_resp.status,
                 "payment_status": status_resp.payment_status,
-            }}
+            }},
         )
 
     return CheckoutStatusOut(
@@ -356,37 +407,25 @@ async def stripe_webhook(request: Request):
                 "payment_status": event.payment_status,
                 "webhook_event_id": event.event_id,
                 "webhook_updated_at": datetime.now(timezone.utc).isoformat(),
-            }}
+            }},
         )
     return {"ok": True}
 
 
 @api_router.get("/")
 async def root():
-    return {"message": "Verdant Plant Store API"}
+    return {"message": "DripCulture.genZ API"}
 
 
-# ----- Startup -----
 @app.on_event("startup")
 async def startup():
     await db.users.create_index("email", unique=True)
-    await db.users.create_index("id", unique=True)
+    await db.users.create_index("user_id", unique=True)
+    await db.user_sessions.create_index("session_token", unique=True)
     await db.reviews.create_index("product_id")
     await db.payment_transactions.create_index("session_id", unique=True)
     await db.orders.create_index("session_id")
-    # Seed admin
-    admin_email = os.environ.get("ADMIN_EMAIL", "admin@verdant.com")
-    admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
-    existing = await db.users.find_one({"email": admin_email})
-    if not existing:
-        await db.users.insert_one({
-            "id": str(uuid.uuid4()),
-            "name": "Admin",
-            "email": admin_email,
-            "password_hash": hash_password(admin_password),
-            "role": "admin",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
+    await db.newsletter.create_index("email", unique=True)
 
 
 @app.on_event("shutdown")
@@ -403,6 +442,3 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
