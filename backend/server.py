@@ -289,7 +289,17 @@ async def get_checkout_status(session_id: str, http_request: Request):
     host_url = str(http_request.base_url).rstrip("/")
     webhook_url = f"{host_url}/api/webhook/stripe"
     stripe_checkout = StripeCheckout(api_key=os.environ["STRIPE_API_KEY"], webhook_url=webhook_url)
-    status_resp: CheckoutStatusResponse = await stripe_checkout.get_checkout_status(session_id)
+    try:
+        status_resp: CheckoutStatusResponse = await stripe_checkout.get_checkout_status(session_id)
+    except Exception as e:
+        logger.warning(f"Stripe status lookup failed for {session_id}: {e}")
+        # Fall back to cached transaction state so the frontend poll continues to work
+        return CheckoutStatusOut(
+            status=txn.get("status", "pending"),
+            payment_status=txn.get("payment_status", "pending"),
+            amount_total=float(txn.get("amount", 0.0)),
+            currency=txn.get("currency", "usd"),
+        )
 
     if txn["payment_status"] != "paid" and status_resp.payment_status == "paid":
         await db.payment_transactions.update_one(
