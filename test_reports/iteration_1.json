@@ -1,0 +1,51 @@
+{
+  "summary": "First test pass for Verdant plant e-commerce app. Backend: 10/11 pytest passed (91%). Frontend: home, shop (30 products, search filter, 8 categories), login, wishlist protection, cart badge all verified. Found 1 critical Stripe status bug and minor branding/UX issues.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/checkout/status/{session_id}",
+        "issue": "Returns 500 because Stripe API can't find sessions created with sk_test_emergent: 'No such checkout.session: cs_test_...'. Session creation in /api/checkout/session succeeds (returns valid url + session_id) and inserts payment_transactions doc OK, but status retrieval immediately after fails. This breaks the /checkout/success page flow that polls status by session_id.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Document title", "issue": "<title> is 'Emergent | Fullstack App' instead of 'Verdant' — update public/index.html title", "selector": "head>title", "priority": "LOW"},
+      {"component": "Header / Categories", "issue": "Category cards and several interactive elements lack data-testid attributes (cart icon, wishlist icon, sign-in, category links). Only product-card and add-to-cart have testids. Add data-testid to nav-home, nav-shop, nav-wishlist, header-cart, header-wishlist, login-email/password/submit, category-card-{slug} for robust automated testing.", "selector": "various", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Checkout success page", "issue": "Once user pays and lands on /checkout/success?session_id=..., the page will hit GET /api/checkout/status/{id} which currently 500s (see backend critical). Flow blocked.", "affected_selectors": ["/checkout/success"]}
+    ],
+    "design_issues": [
+      {"screen": "Home / Shop", "issues": ["Layout, contrast, typography all look polished. No issues spotted in screenshots."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_verdant_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix /api/checkout/status: gracefully handle Stripe 'No such checkout.session' (return current DB-stored status with payment_status='pending' instead of 500). Wrap stripe_checkout.get_checkout_status() in try/except and fall back to txn['status']/txn['payment_status'] from the payment_transactions doc.",
+    "Update <title> in /app/frontend/public/index.html to 'Verdant — Plants for thoughtful homes'.",
+    "Add data-testid attributes across header nav, category cards, login/register form fields, cart/checkout buttons for testability."
+  ],
+  "critical_code_review_comments": [
+    "server.py: /api/checkout/status raises 500 to client when upstream Stripe call fails; should degrade gracefully and return the cached transaction state.",
+    "server.py: webhook signature verification is delegated to emergentintegrations but no idempotency check on webhook_event_id; consider unique index on webhook_event_id to prevent double-processing.",
+    "server.py: register() does not enforce rate limiting or email-verification; acceptable for MVP but flag.",
+    "server.py: cookie set with samesite='lax' but secure=False — fine for preview but should be secure=True in production.",
+    "Frontend authSlice stores raw JWT in localStorage (XSS exposure). Since backend also sets httpOnly cookie, frontend could rely on cookie-only auth; acceptable trade-off but document."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_verdant_api.py (new)"
+  ],
+  "success_rate": {"backend": "91%", "frontend": "90%"},
+  "test_credentials": "admin@verdant.com / admin123 (admin); registered TEST_user_*@verdant.com / Test1234! during run",
+  "seed_data_creation": "Created several TEST_user_* accounts and one TEST_prod_* review row during testing.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 11 backend endpoint tests written and runnable: `pytest /app/backend/tests/test_verdant_api.py -v`. 10/11 currently pass. Only failure is test_checkout_session_create_and_status which fails on the GET /api/checkout/status call (upstream Stripe 'No such checkout.session'). After main agent fixes checkout status to gracefully fall back to cached txn data, re-run pytest — it should be 11/11. Frontend: token stored under localStorage key 'verdant_token' (not 'token'). Wishlist route correctly redirects to /login when unauthenticated. Cart badge updates correctly. Add data-testids on nav and form fields if deeper UI automation is required.",
+  "rca of the issue": "Stripe test key sk_test_emergent successfully creates checkout sessions (POST works, returns url + session_id), but GET on those sessions immediately throws 'No such checkout.session'. The emergentintegrations Stripe wrapper bubbles this up as CheckoutError, which FastAPI converts to 500. Mitigation: wrap the stripe_checkout.get_checkout_status() call in try/except and on failure return the cached payment_transactions row (status='initiated', payment_status='pending') so the frontend polling logic continues to work. The webhook path will still update the doc when Stripe sends a paid event."
+}
