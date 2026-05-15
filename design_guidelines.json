@@ -1,97 +1,108 @@
 {
-  "theme": "light",
-  "archetype": "1 (Organic & Earthy)",
+  "theme_and_archetype": {
+    "domain": "Ecommerce (Streetwear)",
+    "theme": "Dark Theme",
+    "archetype": "Archetype 4 (Swiss & High-Contrast) mixed with Y2K Brutalism",
+    "vibe": "Edgy, rebellious, minimal but loud in typography, exclusive drop culture."
+  },
+  "color_palette": {
+    "background_primary": "#050505",
+    "surface_secondary": "#0A0A0A",
+    "surface_tertiary": "#141414",
+    "text_primary": "#F5F5F5",
+    "text_secondary": "#A3A3A3",
+    "accent_primary": "#FF2A00",
+    "accent_hover": "#CC2200",
+    "border_color": "rgba(255, 255, 255, 0.15)"
+  },
   "typography": {
-    "heading_font": "Playfair Display",
-    "body_font": "Manrope",
-    "hierarchy": {
-      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-none font-bold",
-      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight leading-snug font-semibold",
-      "h3": "text-xl sm:text-2xl leading-snug font-semibold",
-      "body": "text-base leading-relaxed text-gray-700",
-      "small": "text-sm text-gray-500 uppercase tracking-widest font-medium"
+    "import_url": "https://fonts.googleapis.com/css2?family=Anton&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;600;800&display=swap",
+    "font_families": {
+      "headings": "'Anton', sans-serif",
+      "body": "'Outfit', sans-serif",
+      "mono": "'Space Mono', monospace"
+    },
+    "rules": {
+      "headings": "Uppercase, tracking-tight, leading-none. Use text-6xl to text-[8vw] for hero.",
+      "labels_and_prices": "Use Space Mono for technical details, prices, sizes, and the drop countdown timer. tracking-widest.",
+      "body": "Use Outfit for readable paragraphs and product descriptions."
     }
   },
-  "colors": {
-    "background": "#FAF9F6",
-    "surface": "#FFFFFF",
-    "primary": "#1A4331",
-    "primary_hover": "#133224",
-    "secondary": "#849C8D",
-    "secondary_hover": "#6e8576",
-    "accent_terracotta": "#C25934",
-    "text_primary": "#1F2937",
-    "text_secondary": "#4B5563",
-    "border": "#E5E7EB",
-    "success": "#34D399",
-    "error": "#F87171"
+  "spacing_and_layout": {
+    "radius": "rounded-none",
+    "grid_system": "Bento grids with sharp 1px borders (border-white/15) separating everything. Expose the skeleton.",
+    "padding": "Generous spacing within sections (p-8 to p-16).",
+    "borders": "border-collapse style layouts. Elements should have border-r and border-b."
   },
-  "layout_spacing": {
-    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
-    "section_padding": "py-16 md:py-24 lg:py-32",
-    "grid_gap": "gap-8 md:gap-12",
-    "border_radius": {
-      "images": "rounded-2xl",
-      "cards": "rounded-3xl",
-      "buttons": "rounded-full"
-    }
+  "components_instructions": {
+    "navigation": "Sticky, glassmorphism or solid #050505. Must include Logo (Text: DripCulture.genZ in Space Mono), Men, Women, Lookbook, Cart Icon.",
+    "hero_section": "Massive background image with bg-black/40 overlay. Center or left-aligned massive Anton text 'NEXT DROP'. Space Mono countdown timer (e.g., 48:12:00:00).",
+    "buttons": "Sharp corners. Primary CTA: bg-[#FF2A00] text-white hover:bg-white hover:text-black transition-colors. Secondary: border border-white/20 hover:bg-white hover:text-black.",
+    "product_cards": "No radius. Image takes 80% height. Bottom 20% has border-t border-white/10, split into Name/Price (Space Mono).",
+    "lookbook_grid": "Asymmetric bento grid. Span 2 columns/rows randomly. Mix of lifestyle images and blank space.",
+    "inputs": "Shadcn UI but stripped of soft styling. rounded-none, border-white/20, focus:border-[#FF2A00] focus:ring-1 focus:ring-[#FF2A00].",
+    "testing": "Add data-testid to all interactive elements."
   },
-  "components": {
-    "button": "rounded-full font-medium transition-all duration-300 ease-out",
-    "button_primary": "bg-[#1A4331] text-white hover:bg-[#133224] shadow-md hover:shadow-lg",
-    "button_secondary": "bg-[#849C8D]/10 text-[#1A4331] hover:bg-[#849C8D]/20",
-    "card": "bg-white rounded-3xl overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] transition-shadow duration-300 border border-[#E5E7EB]/50",
-    "input": "rounded-xl border-[#E5E7EB] bg-white focus:ring-2 focus:ring-[#849C8D]/50 focus:border-[#1A4331] transition-all",
-    "badge": "rounded-full bg-[#C25934]/10 text-[#C25934] px-3 py-1 text-xs font-bold uppercase tracking-wider"
+  "media": {
+    "hero_images": [
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/69ffa0c5-510e-4708-9176-60922d7c10c4/images/6e84f967ee63bcc5d1aa103f48249fe5c102ce794714c4772ce69e8f2031a41c.png",
+        "description": "Editorial photography of a blank premium oversized black t-shirt",
+        "category": "hero_background"
+      }
+    ],
+    "category_images": [
+      {
+        "url": "https://images.unsplash.com/photo-1552168212-9ceb61083ba0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDZ8MHwxfHNlYXJjaHwxfHxtZW4lMjBzdHJlZXR3ZWFyJTIwZmFzaGlvbiUyMGxvb2tib29rfGVufDB8fHx8MTc3ODg1Nzc5MHww&ixlib=rb-4.1.0&q=85",
+        "description": "Men category streetwear",
+        "category": "men_category"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1721637686340-de9f8cebda5a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwyfHx3b21lbiUyMHN0cmVldHdlYXIlMjBmYXNoaW9uJTIwbG9va2Jvb2t8ZW58MHx8fHwxNzc4ODU3NzkyfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Women category streetwear",
+        "category": "women_category"
+      }
+    ],
+    "product_images": [
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/69ffa0c5-510e-4708-9176-60922d7c10c4/images/647fb5f4407bc7fe4b9cfd95284f9f7d49d551531db709104d87711934c85dd5.png",
+        "description": "Editorial flat lay of a blank oversized white t-shirt",
+        "category": "product_mockup_white"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1635650804060-bb009bcb2ea5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwzfHxvdmVyc2l6ZWQlMjB0LXNoaXJ0JTIwc3RyZWV0JTIwc3R5bGV8ZW58MHx8fHwxNzc4ODU3NzcyfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Oversized t-shirt street style",
+        "category": "product_lifestyle_1"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1622445275992-e7efb32d2257?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwyfHxvdmVyc2l6ZWQlMjB0LXNoaXJ0JTIwc3RyZWV0JTIwc3R5bGV8ZW58MHx8fHwxNzc4ODU3NzcyfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Oversized t-shirt street style women",
+        "category": "product_lifestyle_2"
+      }
+    ],
+    "lookbook_images": [
+      {
+        "url": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1NzZ8MHwxfHNlYXJjaHwyfHxnZW4lMjB6JTIwc3RyZWV0d2VhciUyMGZhc2hpb24lMjBwb3J0cmFpdHxlbnwwfHx8fDE3Nzg4NTc3NzJ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Gen Z streetwear portrait",
+        "category": "lookbook"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1721637635502-b0abaaa75edb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwxfHxvdmVyc2l6ZWQlMjB0LXNoaXJ0JTIwc3RyZWV0JTIwc3R5bGV8ZW58MHx8fHwxNzc4ODU3NzcyfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Skateboard street style",
+        "category": "lookbook"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1590330297626-d7aff25a0431?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwxfHx3b21lbiUyMHN0cmVldHdlYXIlMjBmYXNoaW9uJTIwbG9va2Jvb2t8ZW58MHx8fHwxNzc4ODU3NzkyfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Streetwear sitting",
+        "category": "lookbook"
+      }
+    ]
   },
-  "media_urls": {
-    "hero_image": {
-      "url": "https://static.prod-images.emergentagent.com/jobs/69ffa0c5-510e-4708-9176-60922d7c10c4/images/c3bc15c3bca39b2aea6083d8f20a89a54fe0be3cafce094c4e94b8b01c68b0e0.png",
-      "description": "Wide-angle photograph of a bright living room with large aesthetic indoor plants in terracotta pots",
-      "usage": "Main hero section background or prominent image on the homepage"
-    },
-    "featured_collection_1": {
-      "url": "https://static.prod-images.emergentagent.com/jobs/69ffa0c5-510e-4708-9176-60922d7c10c4/images/22d4651cecff4a698f6611f81b0bf31ae302b32b867bc0916c17738ba14d496f.png",
-      "description": "Composition of small succulents in minimalist ceramic pots",
-      "usage": "Featured 'Succulents & Cactus' collection image"
-    },
-    "featured_collection_2": {
-      "url": "https://static.prod-images.emergentagent.com/jobs/69ffa0c5-510e-4708-9176-60922d7c10c4/images/be40eab7aaf2fb30ca912c6c3e237fda771aad7c9f25f781da25e74d29f76594.png",
-      "description": "Lush flowering plant with delicate white and pink blooms",
-      "usage": "Featured 'Flowering Plants' collection image"
-    },
-    "category_indoor": {
-      "url": "https://images.unsplash.com/photo-1680676960765-f18115aa7390?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwyfHxhZXN0aGV0aWMlMjBpbmRvb3IlMjBwbGFudCUyMGxpdmluZyUyMHJvb218ZW58MHx8fHwxNzc4ODUzOTExfDA&ixlib=rb-4.1.0&q=85",
-      "description": "Aesthetic indoor plant living room",
-      "usage": "Category thumbnail for 'Indoor Plants'"
-    },
-    "product_monstera": {
-      "url": "https://images.unsplash.com/photo-1599986827456-8d85a9242a10?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHw0fHxtb25zdGVyYSUyMHBsYW50JTIwd2hpdGUlMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc3ODg1MzkxMXww&ixlib=rb-4.1.0&q=85",
-      "description": "Monstera plant on white background",
-      "usage": "Sample product image for Monstera Deliciosa"
-    },
-    "product_succulent": {
-      "url": "https://images.unsplash.com/photo-1485955900006-10f4d324d411?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTZ8MHwxfHNlYXJjaHwxfHxzdWNjdWxlbnRzJTIwaW4lMjBwb3R8ZW58MHx8fHwxNzc4ODUzOTExfDA&ixlib=rb-4.1.0&q=85",
-      "description": "Green succulent in teal ceramic vase",
-      "usage": "Sample product image for Succulent"
-    }
-  },
-  "icons": {
-    "library": "lucide-react",
-    "style": "Clean, thin stroke (strokeWidth={1.5}), consistent sizing (w-5 h-5 for inline, w-8 h-8 for section icons)"
-  },
-  "interactions": {
-    "hover": "Smooth translate-y-[-4px] on product cards with increased shadow",
-    "active": "Scale-95 on buttons for tactile feedback",
-    "navigation": "Sticky glassmorphism header (backdrop-blur-md bg-[#FAF9F6]/80)"
-  },
-  "instructions_to_main_agent": [
-    "Install and use 'Playfair Display' for all headings and 'Manrope' for body text from Google Fonts.",
-    "Use pure HTML/Tailwind for the landing/marketing sections to allow organic asymmetry, avoid rigid Shadcn cards here.",
-    "For interactive elements (Dropdowns, Checkout Forms, Modals), use Shadcn UI components but heavily override classes to match the rounded-xl/3xl borders and the organic color palette.",
-    "Never use pure white (#FFFFFF) for the main app background, use the specified off-white (#FAF9F6) to maintain the earthy feel. Use white only for cards/surfaces.",
-    "Use the provided image URLs exclusively for hero banners, collection showcases, and sample product placeholders.",
-    "Implement a generous bento-style grid for the categories section on the homepage.",
-    "Ensure all interactive elements have data-testid attributes for testing."
-  ]
+  "specific_pages": {
+    "landing_page": "Hero with 'Drop countdown', split screen for Men/Women categories, Lookbook section, Newsletter signup.",
+    "product_listing": "Minimalist grid, prominent filtering sidebar (Size, Color, Price).",
+    "product_detail": "Massive images taking up left side, sticky right side for Size (S/M/L/XL/XXL), Color Swatches, Size Guide Modal, Add to Cart.",
+    "cart_checkout": "Slide-out cart drawer, Stripe checkout integration, coupon code field.",
+    "auth": "Google Login styled with dark brutalist button."
+  }
 }
